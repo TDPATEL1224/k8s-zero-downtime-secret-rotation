@@ -1,0 +1,66 @@
+
+[21:40:14] Checking required tools
+
+[21:40:14] 1/7 Creating kind cluster clo835-105823249 (deleting any old one first)
+Deleting cluster "clo835-105823249" ...
+Deleted nodes: ["clo835-105823249-control-plane" "clo835-105823249-worker" "clo835-105823249-worker2"]
+Creating cluster "clo835-105823249" ...
+ • Ensuring node image (kindest/node:v1.33.1) 🖼  ...
+ ✓ Ensuring node image (kindest/node:v1.33.1) 🖼
+ • Preparing nodes 📦 📦 📦   ...
+ ✓ Preparing nodes 📦 📦 📦 
+ • Writing configuration 📜  ...
+ ✓ Writing configuration 📜
+ • Starting control-plane 🕹️  ...
+ ✓ Starting control-plane 🕹️
+ • Installing CNI 🔌  ...
+ ✓ Installing CNI 🔌
+ • Installing StorageClass 💾  ...
+ ✓ Installing StorageClass 💾
+ • Joining worker nodes 🚜  ...
+ ✓ Joining worker nodes 🚜
+Set kubectl context to "kind-clo835-105823249"
+You can now use your cluster with:
+
+kubectl cluster-info --context kind-clo835-105823249
+
+Not sure what to do next? 😅  Check out https://kind.sigs.k8s.io/docs/user/quick-start/
+node/clo835-105823249-control-plane condition met
+node/clo835-105823249-worker condition met
+node/clo835-105823249-worker2 condition met
+
+[21:41:22] 2/7 Creating namespace rotation-105823249
+namespace/rotation-105823249 created
+
+[21:41:23] 3/7 Creating Secrets with freshly generated passwords
+secret/mysql-root-105823249 created
+secret/db-cred-105823249 created
+
+[21:41:23] 4/7 Deploying MySQL (PVC, Deployment, ClusterIP Service)
+persistentvolumeclaim/mysql-data-105823249 created
+deployment.apps/mysql-105823249 created
+service/mysql-105823249 created
+Waiting for deployment "mysql-105823249" rollout to finish: 0 of 1 updated replicas are available...
+deployment "mysql-105823249" successfully rolled out
+
+[21:41:58] 5/7 Seeding database app_105823249 and creating user appuser_v1_105823249
+job.batch/mysql-seed-105823249 created
+job.batch/mysql-seed-105823249 condition met
+seed complete
+
+[21:42:18] 6/7 Deploying web app (2 replicas) and NodePort 30080
+deployment.apps/webapp-105823249 created
+service/webapp-105823249 created
+Waiting for deployment "webapp-105823249" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "webapp-105823249" rollout to finish: 1 of 2 updated replicas are available...
+deployment "webapp-105823249" successfully rolled out
+
+[21:42:31] 7/7 Smoke test: curl http://localhost:30080/
+owner=105823249 connected_as=appuser_v1_105823249
+
+[21:42:31] DONE in 137 seconds
+NAME                                READY   STATUS      RESTARTS   AGE   IP           NODE                       NOMINATED NODE   READINESS GATES
+mysql-105823249-658ccc56df-qrjnw    1/1     Running     0          68s   10.244.1.3   clo835-105823249-worker    <none>           <none>
+mysql-seed-105823249-cml4x          0/1     Completed   0          33s   10.244.2.2   clo835-105823249-worker2   <none>           <none>
+webapp-105823249-6565cd5dd5-97qjk   1/1     Running     0          13s   10.244.1.4   clo835-105823249-worker    <none>           <none>
+webapp-105823249-6565cd5dd5-tbznq   1/1     Running     0          13s   10.244.2.3   clo835-105823249-worker2   <none>           <none>

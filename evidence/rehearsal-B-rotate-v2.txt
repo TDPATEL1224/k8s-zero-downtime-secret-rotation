@@ -1,0 +1,33 @@
+Script started on 2026-12-07 18:43:04+00:00 [COMMAND="./rotate.sh v2" TERM="xterm-256color" TTY="/dev/pts/0" COLUMNS="120" LINES="30"]
+
+[18:43:04] Rotating: appuser_v1_105823249  ->  appuser_v2_105823249
+
+[18:43:04] Step 1/5: create DB user appuser_v2_105823249 with SELECT on app_105823249.*
+new credential works: appuser_v2_105823249@%
+
+[18:43:04] Step 2/5: update Secret db-cred-105823249
+secret/db-cred-105823249 configured
+
+[18:43:05] Step 3/5: rolling restart of deployment/webapp-105823249
+deployment.apps/webapp-105823249 restarted
+Waiting for deployment "webapp-105823249" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "webapp-105823249" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "webapp-105823249" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "webapp-105823249" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "webapp-105823249" rollout to finish: 1 old replicas are pending termination...
+deployment "webapp-105823249" successfully rolled out
+Waiting for old Pods to finish shutting down...
+
+[18:43:25] Step 4/5: verify / reports connected_as=appuser_v2_105823249
+  owner=105823249 connected_as=appuser_v2_105823249
+  owner=105823249 connected_as=appuser_v2_105823249
+  owner=105823249 connected_as=appuser_v2_105823249
+  owner=105823249 connected_as=appuser_v2_105823249
+  owner=105823249 connected_as=appuser_v2_105823249
+
+[18:43:30] Step 5/5: the app is fully on appuser_v2_105823249. Old user appuser_v1_105823249 still exists.
+Drop old user appuser_v1_105823249 now? Type 'yes' to drop, anything else to keep it: yes
+
+[18:43:35] Dropped appuser_v1_105823249. Rotation complete: live user is appuser_v2_105823249.
+
+Script done on 2026-12-07 18:43:35+00:00 [COMMAND_EXIT_CODE="0"]

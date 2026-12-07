@@ -1,0 +1,7 @@
+Script started on 2026-12-07 18:45:04+00:00 [COMMAND="kubectl -n rotation-105823249 run mysql-client --rm -i --image=mysql:8.0 --restart=Never -- mysql -h mysql-105823249 -u appuser_v1_105823249 -pwrongpass -e 'SELECT 1'" TERM="xterm-256color" TTY="/dev/pts/0" COLUMNS="120" LINES="30"]
+mysql: [Warning] Using a password on the command line interface can be insecure.
+ERROR 1045 (28000): Access denied for user 'appuser_v1_105823249'@'10.244.2.7' (using password: YES)
+pod "mysql-client" deleted
+pod rotation-105823249/mysql-client terminated (Error)
+
+Script done on 2026-12-07 18:45:06+00:00 [COMMAND_EXIT_CODE="1"]

@@ -1,0 +1,3 @@
+mysql: [Warning] Using a password on the command line interface can be insecure.
+ERROR 1045 (28000): Access denied for user 'appuser_v2_105823249'@'127.0.0.1' (using password: YES)
+command terminated with exit code 1
