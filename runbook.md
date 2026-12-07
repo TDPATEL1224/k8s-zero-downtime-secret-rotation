@@ -256,12 +256,88 @@ kubectl delete -f manifests/webapp-envvar-variant.yaml
 
 ---
 
-## 8. Demo order (10 minutes, cluster already bootstrapped)
+## 8. Break and repair (live challenge)
 
-1. `git log -1` - show the frozen commit. Explain the order: **add new -> switch consumers -> revoke old**.
+**What I break:** the web app's database address. I set `DBHOST` to a name
+that does not exist, which starts a rolling update with a broken setting.
+
+**What I expect:** Kubernetes starts 1 new Pod (`maxSurge: 1`). It can never
+reach MySQL, so `/healthz` returns 503 and the Pod stays `0/1` (not Ready).
+Because `maxUnavailable: 0`, the 2 old Pods are never removed and the Service
+only sends traffic to Ready Pods. **The monitor stays at `failed=0`.** The
+rollout is stuck, not broken for users.
+
+```bash
+# BREAK - introduce an incorrect configuration value
+kubectl -n $NS set env deployment/webapp-105823249 DBHOST=mysql-wrong-105823249
+```
+
+**Verify the failure:**
+
+```bash
+kubectl -n $NS get pods -l app=webapp-105823249 -o wide
+# 2 old Pods 1/1 Running, 1 new Pod 0/1 Running
+
+kubectl -n $NS rollout status deployment/webapp-105823249 --timeout=20s
+# error: timed out waiting for the rollout to finish
+
+curl http://localhost:30080/
+# still answers: owner=105823249 connected_as=... (served by the old Pods)
+```
+
+**Diagnose with the runbook:**
+
+```bash
+# Why is the new Pod not Ready?
+kubectl -n $NS describe pod <new-pod-name> | grep -A3 -i readiness
+# Readiness probe failed: HTTP probe failed with statuscode: 503
+# (or: context deadline exceeded)
+
+# What setting does the new Pod have?
+kubectl -n $NS exec <new-pod-name> -- env | grep DBHOST
+# DBHOST=mysql-wrong-105823249   <- the bad value
+
+# What is the correct name?
+kubectl -n $NS get svc
+# mysql-105823249   ClusterIP ... 3306/TCP
+```
+
+**Repair:** roll back to the last good version of the Deployment.
+
+```bash
+kubectl -n $NS rollout undo deployment/webapp-105823249
+kubectl -n $NS rollout status deployment/webapp-105823249
+```
+
+**Verify the repair:**
+
+```bash
+kubectl -n $NS get pods -l app=webapp-105823249 -o wide   # 2 Pods 1/1, the bad Pod is gone
+kubectl -n $NS rollout history deployment/webapp-105823249
+curl http://localhost:30080/                               # owner=105823249 connected_as=...
+```
+
+The monitor shows `failed=0` the whole time.
+
+**Backup challenge (if time is short): delete a web Pod.**
+
+```bash
+kubectl -n $NS delete pod <web-pod-name>
+kubectl -n $NS get pods -l app=webapp-105823249 -w
+```
+
+The ReplicaSet creates a replacement; it gets traffic only after its readiness
+probe passes; the monitor stays at `failed=0`.
+
+---
+
+## 9. Demo order (10 minutes, cluster already bootstrapped)
+
+1. Objective and architecture diagram: nodes, which Pod runs on which node, components.
+   Show it live: `kubectl get nodes -o wide` and `kubectl -n $NS get pods -o wide`.
 2. `curl http://localhost:30080/` - shows `connected_as=appuser_v1_105823249`.
-3. Terminal 1: `./monitor.sh` - let it reach ~20 requests, `failed=0`.
-4. Terminal 2: `./rotate.sh v2` - stop at the pause.
-5. Instructor twist - section 5, case A or case B.
-6. Section 4 - prove the compromised user gets `Access denied`; show the surviving user works.
+3. Terminal 1: `./monitor.sh` - leave it running to the end.
+4. Terminal 2: `./rotate.sh v2` - at the pause, answer `yes` (or follow section 5 if the professor calls a twist).
+5. Section 4 - prove the dropped user gets `Access denied`.
+6. Section 8 - break and repair.
 7. Ctrl+C the monitor and read the `FINAL:` line.
