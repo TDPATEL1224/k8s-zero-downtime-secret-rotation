@@ -10,25 +10,16 @@ A Flask web app on a 3-node [kind](https://kind.sigs.k8s.io/) cluster reads its 
 
 | Check | Result |
 |---|---|
-| Rotation v1 → v2 → v3 under 1 req/s load | 79 requests, **0 failed** |
 | Rotation v1 → v2, rollback to v1, web Pod deleted mid-rollback | 646 requests, **0 failed** |
-| `bootstrap.sh` from a fresh clone to a working curl | **137 seconds** (limit: 15 minutes) |
+| Rotation v1 → v2 (drop v1) → v3 (drop v2) | 155 requests, **0 failed** |
+| `bootstrap.sh` from a fresh clone to a working curl | **137 s** and **142 s** (limit: 15 minutes) |
+| Login as a dropped user (v1, v2) | `ERROR 1045 (28000): Access denied` |
 
 Transcripts are in [`evidence/`](evidence/).
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    host["EC2 host<br/>curl localhost:30080"] -->|"kind port mapping"| svc["NodePort Service<br/>webapp-105823249 :30080"]
-    svc --> p1["web Pod 1"]
-    svc --> p2["web Pod 2"]
-    sec[("Secret<br/>db-cred-105823249")] -. "mounted as files<br/>/etc/dbcred" .-> p1
-    sec -. "mounted as files<br/>/etc/dbcred" .-> p2
-    p1 -->|"new connection per request"| db["MySQL 8.0<br/>mysql-105823249"]
-    p2 -->|"new connection per request"| db
-    db --- pvc[("PVC<br/>standard StorageClass")]
-```
+![Architecture: kind cluster on EC2 with control-plane, worker and worker2](architecture.png)
 
 Everything runs in namespace `rotation-105823249` on kind cluster `clo835-105823249` (1 control-plane + 2 workers).
 
