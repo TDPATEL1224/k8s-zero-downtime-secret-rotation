@@ -1,15 +1,17 @@
 # Runbook - CLO835 Project 12: Secrets rotation with zero downtime
 
 Student ID: **105823249** - every command below is copy-paste ready.
-Run everything on the EC2 host, from the repo root, unless a step says otherwise.
+Run everything on the kubeadm control-plane node (EC2), from the repo root, unless a step says otherwise.
 
 ```bash
-NS=rotation-105823249      # set this once in every terminal you open
+NS=rotation-105823249      # set these two once in every terminal you open
+URL=http://$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}'):30080/
 ```
 
 | Object | Name |
 |---|---|
-| kind cluster | `clo835-105823249` |
+| Cluster | kubeadm on AWS EC2: 1 control-plane + worker nodes (Terraform) |
+| MySQL disk | PV `mysql-pv-105823249` (hostPath on the worker labelled `storage-105823249=mysql`) |
 | Namespace | `rotation-105823249` |
 | MySQL Deployment / Service | `mysql-105823249` |
 | Web app Deployment / NodePort Service | `webapp-105823249` (port 30080) |
@@ -20,29 +22,36 @@ NS=rotation-105823249      # set this once in every terminal you open
 
 ---
 
-## 1. Bootstrap from a clean host
+## 1. Bootstrap onto the kubeadm cluster
 
-Requires only Docker, kind and kubectl on the host.
+The cluster (1 control-plane + workers on EC2) is created first with Terraform.
+Then, on the control-plane node:
 
 ```bash
+kubectl get nodes          # every node Ready
 git clone https://github.com/TDPATEL1224/k8s-zero-downtime-secret-rotation.git
 cd k8s-zero-downtime-secret-rotation
 ./bootstrap.sh
 ```
 
+What it does: checks the nodes, removes any previous run, labels one worker
+`storage-105823249=mysql` and creates MySQL's PersistentVolume there (kubeadm
+has no default StorageClass), then namespace, Secrets, MySQL, seed Job, web app
+and a smoke test.
+
 **Expected end state** (last lines of output):
 
 ```
 owner=105823249 connected_as=appuser_v1_105823249
-[hh:mm:ss] DONE in ~140 seconds
-mysql-105823249-...        1/1 Running
+[hh:mm:ss] DONE in ... seconds
+mysql-105823249-...        1/1 Running   (on the labelled worker)
 mysql-seed-105823249-...   0/1 Completed
 webapp-105823249-... (x2)  1/1 Running
+Website URL for this cluster:  http://<worker-IP>:30080/
 ```
 
-**Expected duration:** about 2-3 minutes with images cached, under 6 minutes on a
-fresh host. Limit is 15 minutes. `bootstrap.sh` deletes any existing
-`clo835-105823249` cluster first, so it is safe to re-run.
+Safe to re-run: it deletes the namespace and the volume first, and gives MySQL a
+fresh data folder each time.
 
 ---
 
@@ -107,7 +116,7 @@ kubectl -n $NS rollout status deployment/webapp-105823249
 **Step 4 - verify:**
 
 ```bash
-curl http://localhost:30080/
+curl $URL
 # owner=105823249 connected_as=appuser_v2_105823249
 ```
 
@@ -148,7 +157,7 @@ kubectl -n $NS exec deploy/mysql-105823249 -- \
 Show the surviving user works:
 
 ```bash
-curl http://localhost:30080/
+curl $URL
 # owner=105823249 connected_as=<surviving user>
 ```
 
@@ -281,7 +290,7 @@ kubectl -n $NS get pods -l app=webapp-105823249 -o wide
 kubectl -n $NS rollout status deployment/webapp-105823249 --timeout=20s
 # error: timed out waiting for the rollout to finish
 
-curl http://localhost:30080/
+curl $URL
 # still answers: owner=105823249 connected_as=... (served by the old Pods)
 ```
 
@@ -314,7 +323,7 @@ kubectl -n $NS rollout status deployment/webapp-105823249
 ```bash
 kubectl -n $NS get pods -l app=webapp-105823249 -o wide   # 2 Pods 1/1, the bad Pod is gone
 kubectl -n $NS rollout history deployment/webapp-105823249
-curl http://localhost:30080/                               # owner=105823249 connected_as=...
+curl $URL                               # owner=105823249 connected_as=...
 ```
 
 The monitor shows `failed=0` the whole time.
@@ -335,7 +344,7 @@ probe passes; the monitor stays at `failed=0`.
 
 1. Objective and architecture diagram: nodes, which Pod runs on which node, components.
    Show it live: `kubectl get nodes -o wide` and `kubectl -n $NS get pods -o wide`.
-2. `curl http://localhost:30080/` - shows `connected_as=appuser_v1_105823249`.
+2. `curl $URL` - shows `connected_as=appuser_v1_105823249`.
 3. Terminal 1: `./monitor.sh` - leave it running to the end.
 4. Terminal 2: `./rotate.sh v2` - at the pause, answer `yes` (or follow section 5 if the professor calls a twist).
 5. Section 4 - prove the dropped user gets `Access denied`.

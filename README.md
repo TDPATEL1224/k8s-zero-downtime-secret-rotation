@@ -2,11 +2,11 @@
 
 Rotate a live database password on Kubernetes **without a single failed request**, and reverse the rotation on demand when the new credential is declared compromised.
 
-A Flask web app on a 3-node [kind](https://kind.sigs.k8s.io/) cluster reads its MySQL credentials from a Kubernetes Secret. `rotate.sh` swaps the credential in the safe order (**add new → switch consumers → revoke old**) while `monitor.sh` sends one request per second and counts failures.
+A Flask web app on a kubeadm Kubernetes cluster running on AWS EC2 (1 control-plane + worker nodes, built with Terraform) reads its MySQL credentials from a Kubernetes Secret. `rotate.sh` swaps the credential in the safe order (**add new → switch consumers → revoke old**) while `monitor.sh` sends one request per second and counts failures.
 
 > CLO835 – Portable Technologies in Cloud, Seneca Polytechnic, Fall 2026 · Semester Project 12 · Tirth Dipakkumar Patel (105823249)
 
-## Results from rehearsals
+## Results from rehearsals (first version, on kind)
 
 | Check | Result |
 |---|---|
@@ -19,9 +19,9 @@ Transcripts are in [`evidence/`](evidence/).
 
 ## Architecture
 
-![Architecture: kind cluster on EC2 with control-plane, worker and worker2](architecture.png)
+![Architecture: kubeadm cluster on EC2 with a control-plane and worker nodes](architecture.png)
 
-Everything runs in namespace `rotation-105823249` on kind cluster `clo835-105823249` (1 control-plane + 2 workers).
+Everything runs in namespace `rotation-105823249`. MySQL stores its data on a PersistentVolume (hostPath) on one worker, because kubeadm has no default StorageClass.
 
 ## How zero downtime is achieved
 
@@ -34,7 +34,7 @@ Everything runs in namespace `rotation-105823249` on kind cluster `clo835-105823
 
 ## Quick start
 
-Requires only Docker, kind and kubectl on a Linux host.
+Run on the control-plane node of the kubeadm cluster (kubectl configured, all nodes Ready).
 
 ```bash
 git clone https://github.com/TDPATEL1224/k8s-zero-downtime-secret-rotation.git
@@ -52,7 +52,7 @@ Rollback, revocation proof, and every other procedure are in [`runbook.md`](runb
 ```
 app/                         Flask app (/ and /healthz), Dockerfile, requirements
 manifests/
-  kind-config.yaml           1 control-plane + 2 workers, port 30080 mapped to host
+  mysql-pv.yaml              PersistentVolume for MySQL (hostPath on one labelled worker)
   namespace.yaml
   mysql.yaml                 PVC + Deployment (mysql:8.0) + ClusterIP Service
   mysql-seed-job.yaml        creates DB, 3 seeded rows, user v1
@@ -69,11 +69,11 @@ evidence/                    terminal transcripts from rehearsals
 ## Constraints followed
 
 - Raw YAML and kubectl only: no Helm, no kustomize.
-- Runs entirely inside kind on an EC2 host: no EKS, no managed AWS services.
+- Runs on a self-managed kubeadm cluster on EC2: no EKS, no managed AWS services.
 - Images: `mysql:8.0` from Docker Hub and the app image `tdpatel12/clo835-project12-webapp`, built by GitHub Actions.
 - The GitHub Actions workflow only builds and pushes; it never contacts the cluster.
 - No passwords in the repository: they are generated with `openssl rand -hex 12` at run time and written only to Kubernetes Secrets and MySQL.
 
 ## Tech stack
 
-Kubernetes (kind v0.29, Kubernetes v1.33) · MySQL 8.0 · Python, Flask, PyMySQL, gunicorn · Docker · GitHub Actions · Bash · AWS EC2
+Kubernetes (kubeadm on EC2, Terraform) · MySQL 8.0 · Python, Flask, PyMySQL, gunicorn · Docker · GitHub Actions · Bash · AWS EC2

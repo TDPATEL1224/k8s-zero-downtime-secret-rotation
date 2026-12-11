@@ -12,7 +12,9 @@ SECRET="db-cred-$SID"
 DEPLOY="webapp-$SID"
 MYSQL="deploy/mysql-$SID"
 DB="app_$SID"
-URL="http://localhost:30080/"
+# Website address: NodePort 30080 on a worker node's internal IP (any node works).
+NODE_IP=$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
+URL="${URL:-http://$NODE_IP:30080/}"
 
 VERSION="${1:?usage: ./rotate.sh <version>   e.g. ./rotate.sh v2}"
 [[ "$VERSION" =~ ^v[0-9]+$ ]] || { echo "Version must look like v1, v2, v3"; exit 1; }

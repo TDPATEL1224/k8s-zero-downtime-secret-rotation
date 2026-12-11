@@ -2,7 +2,7 @@
 # Deployment: 2 replicas, rolling update with maxUnavailable 0 / maxSurge 1,
 # readiness probe on /healthz (passes only if this Pod can run SELECT 1),
 # DB credentials mounted as FILES from Secret db-cred-105823249 (Task 4).
-# Service: NodePort 30080, mapped to the host in kind-config.yaml (Task 6).
+# Service: NodePort 30080, open on every node: curl http://<node-IP>:30080/ (Task 6).
 apiVersion: apps/v1
 kind: Deployment
 metadata:

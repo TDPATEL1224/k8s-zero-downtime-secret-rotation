@@ -1,5 +1,5 @@
 # CLO835 Project 12 - MySQL data tier (student 105823249)
-# PVC (data survives Pod restart) + Deployment (plain mysql:8.0) + ClusterIP Service
+# PVC (data survives Pod restart, bound to the PV in mysql-pv.yaml) + Deployment (plain mysql:8.0) + ClusterIP Service
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -7,7 +7,7 @@ metadata:
   namespace: rotation-105823249
 spec:
   accessModes: ["ReadWriteOnce"]
-  storageClassName: standard
+  storageClassName: manual-105823249   # binds to mysql-pv-105823249 (manifests/mysql-pv.yaml)
   resources:
     requests:
       storage: 1Gi

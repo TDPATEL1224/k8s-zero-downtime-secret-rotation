@@ -5,7 +5,9 @@
 # Any non-200 answer or connection error counts as a failure.
 # Stop with Ctrl+C; the final line is printed again.
 
-URL="${1:-http://localhost:30080/}"
+# Website address: NodePort 30080 on a worker node's internal IP (any node works).
+NODE_IP=$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
+URL="${1:-${URL:-http://$NODE_IP:30080/}}"
 total=0
 failed=0
 last="(none yet)"

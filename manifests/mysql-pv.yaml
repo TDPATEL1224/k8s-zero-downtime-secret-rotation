@@ -1,0 +1,28 @@
+# CLO835 Project 12 - storage for MySQL on a kubeadm cluster (student 105823249)
+# kubeadm has no default StorageClass, so nothing creates a disk for the PVC
+# automatically. This PersistentVolume IS that disk: a folder on one worker.
+#   - bootstrap.sh labels one worker node with storage-105823249=mysql
+#   - nodeAffinity ties this volume to that worker, so the MySQL Pod that
+#     uses it is always scheduled there
+#   - bootstrap.sh replaces HOSTPATH_PLACEHOLDER with a fresh folder each run,
+#     so old data (with old passwords) from a previous run is never reused
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: mysql-pv-105823249
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes: ["ReadWriteOnce"]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: manual-105823249
+  hostPath:
+    path: HOSTPATH_PLACEHOLDER
+    type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: storage-105823249
+              operator: In
+              values: ["mysql"]
